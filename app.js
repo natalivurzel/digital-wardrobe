@@ -42,6 +42,53 @@ $('itemCategory').onchange=updateSubs;
 function openAdd(kind){editKind=kind;$('itemForm').reset();populateCats();$('usageField').hidden=kind==='wishlist';$('itemDialogTitle').textContent=kind==='wishlist'?'Добавить в Wishlist':'Добавить вещь';$('itemDialog').showModal()}
 $('addWardrobe').onclick=()=>openAdd('wardrobe');$('addWish').onclick=()=>openAdd('wishlist');$('cancelItem').onclick=()=>$('itemDialog').close();
 async function uploadPhoto(file){const path=`${roomId}/${uid()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`;const {error}=await supabase.storage.from('wardrobe-photos').upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;const {data,error:e}=await supabase.storage.from('wardrobe-photos').createSignedUrl(path,3600);if(e)throw e;return {photoPath:path,photoUrl:data.signedUrl};}
+// Bulk upload: up to ten photos, optional on-device AI suggestions and background removal.
+let batchEntries=[];
+const batchLabels=[
+ {label:'T-shirt',category:'Верх',sub:'Футболки'},
+ {label:'top',category:'Верх',sub:'Топы'},
+ {label:'shirt',category:'Верх',sub:'Рубашки'},
+ {label:'blouse',category:'Верх',sub:'Блузы'},
+ {label:'sweater',category:'Верх',sub:'Свитеры'},
+ {label:'cardigan',category:'Верх',sub:'Кардиганы'},
+ {label:'hoodie',category:'Верх',sub:'Худи'},
+ {label:'jeans',category:'Низ',sub:'Джинсы'},
+ {label:'trousers',category:'Низ',sub:'Брюки'},
+ {label:'skirt',category:'Низ',sub:'Юбки'},
+ {label:'shorts',category:'Низ',sub:'Шорты'},
+ {label:'leggings',category:'Низ',sub:'Легинсы'},
+ {label:'dress',category:'Платья',sub:'Повседневные'},
+ {label:'evening dress',category:'Платья',sub:'Вечерние'},
+ {label:'sneakers',category:'Обувь',sub:'Кроссовки'},
+ {label:'boots',category:'Обувь',sub:'Ботинки'},
+ {label:'high heels',category:'Обувь',sub:'Туфли'},
+ {label:'sandals',category:'Обувь',sub:'Сандалии'},
+ {label:'coat',category:'Верхняя одежда',sub:'Пальто'},
+ {label:'jacket',category:'Верхняя одежда',sub:'Куртки'},
+ {label:'trench coat',category:'Верхняя одежда',sub:'Тренчи'},
+ {label:'down jacket',category:'Верхняя одежда',sub:'Пуховики'},
+ {label:'handbag',category:'Сумки',sub:'Кросс-боди'},
+ {label:'backpack',category:'Сумки',sub:'Рюкзаки'},
+ {label:'belt',category:'Аксессуары',sub:'Ремни'},
+ {label:'scarf',category:'Аксессуары',sub:'Шарфы'},
+ {label:'hat',category:'Аксессуары',sub:'Головные уборы'}
+];
+function batchCategoryOptions(current){return Object.keys(CATS).map(c=>`<option ${c===current?'selected':''}>${esc(c)}</option>`).join('')}
+function batchSubOptions(cat,current){return CATS[cat].split(',').map(v=>`<option ${v===current?'selected':''}>${esc(v)}</option>`).join('')}
+function renderBatch(){ $('batchGrid').innerHTML=batchEntries.map((e,i)=>`<article class="batch-card"><img src="${e.preview}" alt="Фото ${i+1}"><label class="field"><span>Название</span><input type="text" data-bname="${i}" value="${esc(e.name)}"></label><label class="field"><span>Раздел</span><select data-busage="${i}"><option value="out" ${e.usage==='out'?'selected':''}>Одежда на выход</option><option value="home" ${e.usage==='home'?'selected':''}>Домашняя одежда</option></select></label><label class="field"><span>Категория</span><select data-bcat="${i}">${batchCategoryOptions(e.category)}</select></label><label class="field"><span>Подкатегория</span><select data-bsub="${i}">${batchSubOptions(e.category,e.subcategory)}</select></label><div class="batch-status">${esc(e.status||'Готово к проверке')}${e.cutBlob?' · фон удалён':''}</div><button type="button" class="secondary" data-bremove="${i}">Убрать фото</button></article>`).join('');
+ $('batchGrid').querySelectorAll('[data-bcat]').forEach(el=>el.onchange=()=>{const i=+el.dataset.bcat;batchEntries[i].category=el.value;batchEntries[i].subcategory=CATS[el.value].split(',')[0];renderBatch()});
+ $('batchGrid').querySelectorAll('[data-bsub]').forEach(el=>el.onchange=()=>batchEntries[+el.dataset.bsub].subcategory=el.value);
+ $('batchGrid').querySelectorAll('[data-bname]').forEach(el=>el.oninput=()=>batchEntries[+el.dataset.bname].name=el.value);
+ $('batchGrid').querySelectorAll('[data-busage]').forEach(el=>el.onchange=()=>batchEntries[+el.dataset.busage].usage=el.value);
+ $('batchGrid').querySelectorAll('[data-bremove]').forEach(el=>el.onclick=()=>{const i=+el.dataset.bremove;URL.revokeObjectURL(batchEntries[i].preview);batchEntries.splice(i,1);renderBatch()});
+}
+$('bulkWardrobe').onclick=()=>{$('batchFiles').value='';batchEntries=[];renderBatch();$('batchDialog').showModal()};
+$('batchFiles').onchange=()=>{const files=[...$('batchFiles').files];if(files.length>10){alert('Можно выбрать не более 10 фотографий за раз.');$('batchFiles').value='';return;}batchEntries=files.filter(f=>f.type.startsWith('image/')).map(f=>({file:f,preview:URL.createObjectURL(f),name:f.name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' '),usage:'out',category:'Другое',subcategory:'Другое',status:'Категория не определена'}));renderBatch();$('batchProgress').textContent=`Выбрано фотографий: ${batchEntries.length} из 10.`};
+$('batchSelectAll').onclick=()=>{batchEntries.forEach(e=>e.usage=activeUsage);renderBatch();toast('Для всех выбран раздел: '+(activeUsage==='home'?'Домашняя одежда':'Одежда на выход'))};
+$('batchRecognize').onclick=async()=>{if(!batchEntries.length)return toast('Сначала выбери фотографии');const btn=$('batchRecognize');btn.disabled=true;try{$('batchProgress').textContent='Загружаем модель распознавания. При первом запуске она может быть большой; обработка выполняется на устройстве.';const {pipeline}=await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');const classifier=await pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32');for(let i=0;i<batchEntries.length;i++){const e=batchEntries[i];$('batchProgress').textContent=`Распознаём ${i+1} из ${batchEntries.length}…`;try{const results=await classifier(e.preview,batchLabels.map(x=>x.label));const match=batchLabels.find(x=>x.label===results[0]?.label);if(match){e.category=match.category;e.subcategory=match.sub;e.name=e.name&&e.name!==e.file.name.replace(/\.[^.]+$/,'')?e.name:match.label;e.status=`Предложено: ${match.label} (${Math.round((results[0].score||0)*100)}%)`;}}catch(err){console.warn('Classification failed',err);e.status='Не удалось распознать — выбери категорию вручную';}renderBatch();} $('batchProgress').textContent='Распознавание завершено. Проверь предложенные категории перед сохранением.';}catch(err){console.error(err);$('batchProgress').textContent='Не удалось загрузить модель распознавания. Можно распределить вещи вручную.';alert('AI-модель не загрузилась. Попробуй позже или выбери категории вручную.')}finally{btn.disabled=false}};
+$('batchRemoveBg').onclick=async()=>{if(!batchEntries.length)return toast('Сначала выбери фотографии');const btn=$('batchRemoveBg');btn.disabled=true;try{$('batchProgress').textContent='Загружаем модуль удаления фона…';const mod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.5.5/+esm');for(let i=0;i<batchEntries.length;i++){const e=batchEntries[i];$('batchProgress').textContent=`Удаляем фон: ${i+1} из ${batchEntries.length}…`;try{e.cutBlob=await mod.removeBackground(e.file);e.status='Фон удалён';}catch(err){console.warn(err);e.status='Не удалось удалить фон — сохранится оригинал';}renderBatch();} $('batchProgress').textContent='Обработка завершена. Оригиналы сохранятся вместе с обработанными фото.';}catch(err){console.error(err);alert('Не удалось загрузить модуль удаления фона. Проверь интернет и попробуй снова.')}finally{btn.disabled=false}};
+$('batchCancel').onclick=()=>{$('batchDialog').close();batchEntries.forEach(e=>URL.revokeObjectURL(e.preview));batchEntries=[]};
+$('batchSave').onclick=async()=>{const entries=batchEntries.filter(e=>e.file);if(!entries.length)return toast('Добавь хотя бы одну фотографию');const btn=$('batchSave');btn.disabled=true;try{for(let i=0;i<entries.length;i++){const e=entries[i];$('batchProgress').textContent=`Сохраняем ${i+1} из ${entries.length}…`;const photo=await uploadPhoto(e.file);let cutPath=null;if(e.cutBlob){cutPath=`${roomId}/${uid()}-cut.png`;const {error}=await supabase.storage.from('wardrobe-photos').upload(cutPath,e.cutBlob,{contentType:'image/png'});if(error)throw error;}state.items.unshift({id:uid(),name:e.name.trim()||'Новая вещь',category:e.category,subcategory:e.subcategory,usage:e.usage,price:'',url:'',photoPath:photo.photoPath,cutPath});}await persist();$('batchDialog').close();batchEntries.forEach(e=>URL.revokeObjectURL(e.preview));batchEntries=[];render();toast(`Добавлено вещей: ${entries.length}`);}catch(err){console.error(err);alert('Не удалось сохранить всю загрузку: '+err.message+' Некоторые фотографии могли уже загрузиться; проверь гардероб перед повторной попыткой.');await loadState();}finally{btn.disabled=false}};
 $('itemForm').onsubmit=async e=>{e.preventDefault();const file=$('itemPhoto').files[0];if(!file)return;try{$('saveItem').disabled=true;const photo=await uploadPhoto(file);const x={id:uid(),name:$('itemName').value.trim(),category:$('itemCategory').value,subcategory:$('itemSubcategory').value,usage:$('itemUsage').value,price:$('itemPrice').value.trim(),url:$('itemUrl').value.trim(),...photo,cutPath:null};(editKind==='wishlist'?state.wishlist:state.items).unshift(x);await persist();$('itemDialog').close();render();toast('Сохранено для вас обеих')}catch(err){console.error(err);alert('Не удалось сохранить фотографию: '+err.message)}finally{$('saveItem').disabled=false}};
 function findItem(id){return [...state.items,...state.wishlist].find(x=>x.id===id)}
 function details(id,kind){const x=findItem(id);if(!x)return;selected={id,kind};$('detailTitle').textContent=x.name;$('detailImage').src=x.photoUrl||'';$('detailMeta').textContent=[x.usage,x.category,x.subcategory,x.price].filter(Boolean).join(' · ');$('detailDialog').showModal()}
