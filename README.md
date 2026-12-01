@@ -28,3 +28,11 @@ On first open, choose **Create shared wardrobe**. The app copies a private invit
 - Full backup downloads item data and original/cutout image files into one JSON file. Keep it in a safe cloud drive; it may be large.
 - Background removal loads its AI model from the internet on first use and can be memory-intensive on phones.
 - Supabase Free has storage and database limits; monitor usage in the Supabase dashboard.
+
+
+## Массовая загрузка (v2)
+- В разделе гардероба нажмите «До 10 фото», чтобы выбрать до десяти изображений за один раз.
+- Для автоматических предложений категорий нажмите «Распознать типы вещей». При первом запуске браузер загружает большую модель CLIP; работа зависит от скорости интернета и мощности устройства. Результаты нужно проверить вручную.
+- «Удалить фон у всех» обрабатывает фотографии по очереди. Оригиналы сохраняются отдельно, обработанные версии загружаются в закрытое облачное хранилище.
+- Перед сохранением можно изменить название, раздел (домашняя одежда / на выход), категорию и подкатегорию каждой вещи.
+- Кнопка «Добавить выбранные» сохраняет все карточки в общий гардероб.
