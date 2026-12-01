@@ -1,21 +1,30 @@
-# Wardrobe v2
+# Wardrobe — shared cloud version
 
-## Обновление GitHub Pages
-1. Распакуйте архив.
-2. В репозитории `digital-wardrobe` откройте Add file → Upload files.
-3. Загрузите файлы из архива в корень репозитория и подтвердите Commit changes. При запросе подтвердите замену существующих файлов.
-4. Подождите завершения GitHub Pages и откройте сайт заново. Если старая версия осталась в кэше, закройте вкладку, откройте сайт ещё раз или обновите страницу с очисткой кэша.
+## Features
+- Shared wardrobe for two devices via a private invitation link.
+- Supabase anonymous authentication with persisted browser session and token refresh.
+- Shared home / going-out clothing sections.
+- Wishlist with optional price and purchase URL.
+- Cloud photo storage; original photos and background-removed versions are stored separately.
+- Outfit studio with drag, pinch-to-resize and two-finger rotation.
+- Shared saved looks and full JSON backup including photo files.
 
-## Новое
-- отдельный Wishlist;
-- добавление вещей из гардероба и Wishlist в один коллаж;
-- управление коллажем: одним пальцем перемещение, двумя пальцами масштабирование и поворот;
-- удаление вещей через карточку → «Открыть» → «Удалить вещь»;
-- категории и базовые подкатегории;
-- экспорт/импорт гардероба, Wishlist, фотографий и сохранённых образов.
+## Supabase setup already expected
+This app expects the SQL setup previously run in the Supabase project:
+- `wardrobe_rooms`, `wardrobe_members`, `wardrobe_items`, `wardrobe_shared_state`
+- RPC functions `create_wardrobe_room()` and `join_wardrobe_room(token text)`
+- private Storage bucket `wardrobe-photos` with room-member policies
+- Realtime publication for `wardrobe_shared_state`
+- Anonymous sign-ins enabled
 
-## Удаление фона
-В карточке вещи нажмите «Открыть» → «Удалить фон». При первом запуске браузер загружает AI-модель из CDN. Обработка выполняется в браузере, но для загрузки модели требуется интернет. Функция экспериментальная: результат зависит от снимка, а библиотека/модель может быть тяжёлой для некоторых телефонов. Оригинальная фотография остаётся сохранённой.
+## Publish on GitHub Pages
+Upload all files from this folder to the repository root, replacing the old files. Keep the repository on HTTPS (GitHub Pages does this automatically).
 
-## Хранение
-Данные остаются в IndexedDB браузера на устройстве. GitHub хранит только код приложения. Экспортируйте резервную копию регулярно, особенно перед очисткой данных браузера или переносом на другое устройство.
+On first open, choose **Create shared wardrobe**. The app copies a private invitation URL; send it to the second person. They open it once on their own browser. After that, the Supabase anonymous session is persisted on each device.
+
+## Important
+- Anyone who has the invitation URL can join and edit the shared wardrobe. Share it privately.
+- Do not clear browser/site data or use private browsing: that can remove the anonymous session. If a device loses its session, open the invitation link again to join.
+- Full backup downloads item data and original/cutout image files into one JSON file. Keep it in a safe cloud drive; it may be large.
+- Background removal loads its AI model from the internet on first use and can be memory-intensive on phones.
+- Supabase Free has storage and database limits; monitor usage in the Supabase dashboard.
